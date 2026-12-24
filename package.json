@@ -20,7 +20,7 @@
     "backlinks",
     "knowledge-graph"
   ],
-  "author": "Graph Node Weight contributors",
+  "author": "Su7964",
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^22.20.8",
@@ -28,5 +28,13 @@
     "obsidian": "1.16.0",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Su7964/graph-node-weight.git"
+  },
+  "homepage": "https://github.com/Su7964/graph-node-weight#readme",
+  "bugs": {
+    "url": "https://github.com/Su7964/graph-node-weight/issues"
   }
 }

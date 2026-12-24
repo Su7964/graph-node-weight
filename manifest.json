@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "minAppVersion": "1.5.0",
   "description": "Colors graph nodes (white, blue, purple, pink, red) by inbound backlinks and manual 1-5 weight markers in notes.",
-  "author": "Graph Node Weight contributors",
+  "author": "Su7964",
+  "authorUrl": "https://github.com/Su7964",
   "isDesktopOnly": false
 }

@@ -148,13 +148,27 @@
 
    > 也可以直接把整个项目目录放进 `.obsidian/plugins/` 并改名为 `graph-node-weight`，但请确保已执行 `npm run build` 生成 `main.js`。
 
-### 从 GitHub Release 安装
+### 从 GitHub Release 安装（免构建）
 
-在 [Releases](../../releases) 页面下载最新版本的 `main.js`、`manifest.json`、`styles.css`，放入 `.obsidian/plugins/graph-node-weight/` 后启用即可。
+仓库地址：<https://github.com/Su7964/graph-node-weight>
 
-### 社区插件市场
+1. 打开 [Releases](https://github.com/Su7964/graph-node-weight/releases/latest)，下载 `main.js`、`manifest.json`、`styles.css`。
+2. 在库目录创建 `<你的库>/.obsidian/plugins/graph-node-weight/`，把三个文件放进去。
+3. 重启 Obsidian，在 **设置 → 第三方插件** 中关闭安全模式并启用 **Graph Node Weight**。
 
-尚未提交社区插件市场；如后续提交，目录内已包含 `manifest.json`、`versions.json` 与 `.gitignore`，符合社区插件仓库规范。
+### 用 BRAT 安装（自动跟随 Release 更新）
+
+1. 安装社区插件 **BRAT**（Beta Reviewers Auto-update Tester）。
+2. 在 BRAT 设置中点击 **Add Beta plugin**，输入 `Su7964/graph-node-weight`。
+3. 添加后回到第三方插件列表启用 **Graph Node Weight**。
+
+### 社区插件市场（应用内插件页面）
+
+仓库与 Release 已按 Obsidian 社区目录规范准备好（`manifest.json`、`versions.json`、`LICENSE`、Release 资产齐全）。要出现在 Obsidian 应用内的插件市场列表中，还需由仓库所有者用 Obsidian 账号在 <https://community.obsidian.md> 提交一次：
+
+1. 登录 community.obsidian.md 并关联 GitHub 账号 `Su7964`（用于验证仓库归属）。
+2. 在个人主页选择添加插件，填入仓库 `Su7964/graph-node-weight`。
+3. 等待自动审核通过并发布后，所有用户即可在 **设置 → 第三方插件 → 浏览** 中搜索 **Graph Node Weight** 直接安装。
 
 ---
 
@@ -230,24 +244,28 @@ src/settings-tab.ts     设置面板与色板说明
 tests/                  Vitest 单元测试
 ```
 
-### 提交到 GitHub 与发布 Release
+### 已发布信息
 
-> 以下步骤需先确认本机已安装并登录 `gh`（`gh auth status`），未登录时请先运行 `gh auth login`。仓库中不会保存任何 Token。
+- 仓库：<https://github.com/Su7964/graph-node-weight>
+- 默认分支：`main`
+- 首个 Release：`1.0.0`（标签名必须与 `manifest.json` 的 `version` **完全一致，不加 `v` 前缀**；Obsidian 安装插件时按 `releases/download/<version>/main.js` 下载，加 `v` 会导致应用内下载 404）
+- Release 资产：`main.js`、`manifest.json`、`styles.css`
+
+后续版本发布流程（已安装 `gh` 并登录时）：
 
 ```bash
-# 1. 创建公开仓库并推送（在项目根目录执行）
-gh repo create graph-node-weight --public --source=. --remote=origin --push
-
-# 2. 打标签并发布 Release（版本号取自 manifest.json）
+# 1. 修改 manifest.json / versions.json 的版本号并提交
 npm run check
-VERSION=$(node -p "require('./manifest.json').version")
-git tag "v$VERSION" && git push origin "v$VERSION"
-gh release create "v$VERSION" main.js manifest.json styles.css \
-  --title "Graph Node Weight v$VERSION" \
-  --notes "Graph Node Weight v$VERSION"
-```
 
-Release 资产为：`main.js`、`manifest.json`、`styles.css`。
+# 2. 打标签（无 v 前缀）并推送
+VERSION=$(node -p "require('./manifest.json').version")
+git tag "$VERSION" && git push origin "$VERSION"
+
+# 3. 创建 Release 并上传三个资产
+gh release create "$VERSION" main.js manifest.json styles.css \
+  --title "Graph Node Weight $VERSION" \
+  --notes "Graph Node Weight $VERSION"
+```
 
 ---
 
