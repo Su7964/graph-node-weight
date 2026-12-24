@@ -6,7 +6,7 @@ import {
   type CompiledManualSyntax,
   type GraphNodeWeightSettings,
 } from "./settings";
-import { countInboundLinks, type ResolvedLinksLike } from "./sizing";
+import { countInboundLinks, type ResolvedLinksLike } from "./colors";
 
 export interface WeightServiceCallbacks {
   /** A lazy note read settled (level or null). Revision already bumped. */
@@ -19,8 +19,8 @@ export interface WeightServiceCallbacks {
  *  - inbound link counts built from metadataCache.resolvedLinks (O(V + E));
  *  - lazy, bounded-concurrency manual marker cache (O(visible notes) reads).
  *
- * `revision` increases whenever anything that can change a node's size changes;
- * GraphPatchManager uses it to invalidate its per-node size cache.
+ * `revision` increases whenever anything that can change a node's colour changes;
+ * resolver consumers can use it to invalidate per-node derived state.
  */
 export class WeightService implements NodeWeightResolver {
   private readonly cache: ManualWeightCache;

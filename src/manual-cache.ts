@@ -56,7 +56,7 @@ export class ManualWeightCache {
 
   /**
    * Return the cached level (or null), scheduling one async read on a miss.
-   * While loading, callers receive null = neutral multiplier, never an error.
+   * While loading, callers receive null = no manual marker yet, never an error.
    */
   get(path: string): number | null {
     if (this.cache.has(path)) return this.cache.get(path) ?? null;

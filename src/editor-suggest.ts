@@ -1,5 +1,6 @@
 import { EditorSuggest, SuggestModal, type App, type Editor, type EditorPosition, type EditorSuggestContext, type EditorSuggestTriggerInfo, type TFile } from "obsidian";
 import type GraphNodeWeightPlugin from "../main";
+import { manualProgress, tierForManualLevel } from "./colors";
 import { buildManualMarker, canInsertManualMarkers, type GraphNodeWeightSettings } from "./settings";
 
 const LEVEL_HINTS = ["最低", "较低", "中性", "较高", "最高"] as const;
@@ -7,24 +8,34 @@ const LEVEL_HINTS = ["最低", "较低", "中性", "较高", "最高"] as const;
 export interface WeightChoice {
   level: number;
   hint: string;
-  multiplier: number;
+  colorName: string;
+  colorHex: string;
+  /** Manual share of the colour scale reached by this level alone (0..1). */
+  progress: number;
   marker: string;
 }
 
 export function buildWeightChoices(settings: GraphNodeWeightSettings): WeightChoice[] {
-  return [1, 2, 3, 4, 5].map((level) => ({
-    level,
-    hint: LEVEL_HINTS[level - 1] ?? "",
-    multiplier: settings.manualMultipliers[level - 1] ?? 1,
-    marker: buildManualMarker(settings, level),
-  }));
+  return [1, 2, 3, 4, 5].map((level) => {
+    const tier = tierForManualLevel(level);
+    return {
+      level,
+      hint: LEVEL_HINTS[level - 1] ?? "",
+      colorName: tier.name,
+      colorHex: tier.hex,
+      progress: manualProgress(level),
+      marker: buildManualMarker(settings, level),
+    };
+  });
 }
 
 function renderChoice(choice: WeightChoice, el: HTMLElement): void {
   el.addClass("gnw-suggestion");
   const row = el.createDiv({ cls: "gnw-suggestion-row" });
+  const swatch = row.createSpan({ cls: "gnw-suggestion-swatch" });
+  swatch.style.backgroundColor = choice.colorHex;
   row.createSpan({ cls: "gnw-suggestion-title", text: `手动权重 ${choice.level} · ${choice.hint}` });
-  row.createSpan({ cls: "gnw-suggestion-multiplier", text: `倍率 ×${choice.multiplier.toFixed(2)}` });
+  row.createSpan({ cls: "gnw-suggestion-color", text: `颜色：${choice.colorName}` });
   el.createEl("code", { cls: "gnw-suggestion-marker", text: choice.marker });
 }
 

@@ -3,7 +3,7 @@
   "name": "Graph Node Weight",
   "version": "1.0.0",
   "minAppVersion": "1.5.0",
-  "description": "Sizes graph nodes by inbound backlinks and manual 1-5 weight markers in notes.",
+  "description": "Colors graph nodes (white, blue, purple, pink, red) by inbound backlinks and manual 1-5 weight markers in notes.",
   "author": "Graph Node Weight contributors",
   "isDesktopOnly": false
 }

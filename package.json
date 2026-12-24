@@ -1,7 +1,7 @@
 {
   "name": "graph-node-weight",
   "version": "1.0.0",
-  "description": "Obsidian plugin that sizes graph nodes by inbound backlinks and manual 1-5 weight markers in notes.",
+  "description": "Obsidian plugin that colors graph nodes (white, blue, purple, pink, red) by inbound backlinks and manual 1-5 weight markers in notes.",
   "main": "main.js",
   "private": true,
   "scripts": {

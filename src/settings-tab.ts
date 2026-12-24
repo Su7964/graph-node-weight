@@ -1,5 +1,6 @@
 import { App, Notice, PluginSettingTab, Setting } from "obsidian";
 import type GraphNodeWeightPlugin from "../main";
+import { WEIGHT_PALETTE, WEIGHT_TIER_HINTS, tierForManualLevel } from "./colors";
 import { extractManualWeights } from "./markdown";
 import {
   buildManualMarker,
@@ -16,7 +17,6 @@ import {
 } from "./settings";
 
 const LEVEL_HINTS = ["最低", "较低", "中性", "较高", "最高"] as const;
-type NumberSettingKey = "baseSize" | "minSize" | "maxSize" | "autoStrength";
 
 export class GraphNodeWeightSettingTab extends PluginSettingTab {
   private statusEl: HTMLElement | null = null;
@@ -44,12 +44,12 @@ export class GraphNodeWeightSettingTab extends PluginSettingTab {
     containerEl.createEl("p", {
       cls: "gnw-intro",
       text:
-        "根据反向链接数量（自动权重）与笔记里的 1–5 级标记（手动权重）调整图谱节点大小。" +
-        "最终大小 = 基础大小 × 自动权重系数 × 手动权重系数，并限制在最小/最大节点大小之间；未标记的笔记手动系数为 1.00。",
+        "根据反向链接数量（自动权重）与笔记里的 1–5 级标记（手动权重）给图谱节点着色，由低到高为 白 → 蓝 → 紫 → 粉 → 红。" +
+        "综合权重分 = 自动分 + 手动分（0–1），按 5 等分决定颜色档位；不修改节点大小，也不改动任何笔记内容。",
     });
 
     this.renderGeneralSection(containerEl);
-    this.renderSizeSection(containerEl);
+    this.renderPaletteSection(containerEl);
     this.renderAutoSection(containerEl);
     this.renderManualSection(containerEl);
     this.renderMaintenanceSection(containerEl);
@@ -74,8 +74,8 @@ export class GraphNodeWeightSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("常规").setHeading();
 
     new Setting(containerEl)
-      .setName("启用节点大小调整")
-      .setDesc("总开关。关闭后立即恢复 Obsidian 原生节点大小，不修改任何笔记；重新开启后自动接管当前图谱。")
+      .setName("启用节点颜色调整")
+      .setDesc("总开关。关闭后立即恢复 Obsidian 原生节点颜色；重新开启后自动接管当前图谱。")
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.enabled).onChange(async (value) => {
           await this.plugin.updateSettings((draft) => {
@@ -85,43 +85,29 @@ export class GraphNodeWeightSettingTab extends PluginSettingTab {
       );
   }
 
-  private renderSizeSection(containerEl: HTMLElement): void {
-    new Setting(containerEl).setName("节点大小").setHeading();
-    const settings = this.plugin.settings;
+  private renderPaletteSection(containerEl: HTMLElement): void {
+    new Setting(containerEl).setName("颜色档位（由低到高）").setHeading();
 
-    const addSizeSlider = (key: NumberSettingKey, name: string, desc: string): void => {
-      const limits = LIMITS[key];
-      new Setting(containerEl)
-        .setName(name)
-        .setDesc(desc)
-        .addSlider((slider) =>
-          slider
-            .setLimits(limits.min, limits.max, limits.step)
-            .setValue(settings[key])
-            .setDynamicTooltip()
-            .onChange(async (value) => {
-              await this.plugin.updateSettings((draft) => {
-                draft[key] = value;
-              });
-            }),
-        );
-    };
+    const palette = containerEl.createDiv({ cls: "gnw-palette" });
+    WEIGHT_PALETTE.forEach((entry, index) => {
+      const tier = palette.createDiv({ cls: "gnw-palette-item" });
+      const swatch = tier.createDiv({ cls: "gnw-palette-swatch" });
+      swatch.style.backgroundColor = entry.hex;
+      tier.createDiv({ cls: "gnw-palette-name", text: `${entry.name} · 手动 ${index + 1} 级` });
+      tier.createDiv({ cls: "gnw-palette-hex", text: entry.hex });
+      tier.createDiv({ cls: "gnw-palette-hint", text: WEIGHT_TIER_HINTS[index] });
+    });
 
-    addSizeSlider(
-      "baseSize",
-      `基础大小（默认 ${DEFAULT_SETTINGS.baseSize}）`,
-      "没有任何系数时的中性节点尺寸。插件启用期间由本项接管节点大小，Obsidian 自带的“节点大小”滑块不再参与计算。",
-    );
-    addSizeSlider(
-      "minSize",
-      `最小节点大小（默认 ${DEFAULT_SETTINGS.minSize}）`,
-      "最终大小的下限。若它大于最大节点大小，会按两者中较小/较大的值生效。",
-    );
-    addSizeSlider(
-      "maxSize",
-      `最大节点大小（默认 ${DEFAULT_SETTINGS.maxSize}）`,
-      "最终大小的上限，避免高权重节点遮挡周围内容。",
-    );
+    containerEl.createEl("p", {
+      cls: "gnw-palette-note",
+      text:
+        "默认强度 0.60 时，仅靠反向链接：0–1 条 → 白，2–5 条 → 蓝，6–15 条 → 紫，16 条及以上 → 粉；" +
+        "红色需要手动 5 级，或 3 级以上标记再叠加一定数量的引用。悬停高亮、标签、未解析链接、附件与局部图谱中心节点保持原生颜色。",
+    });
+    containerEl.createEl("p", {
+      cls: "gnw-palette-note",
+      text: "提示：白色节点在浅色主题的白色图谱背景上对比度较低，建议使用深色主题查看；分组颜色在插件启用时会被权重颜色覆盖。",
+    });
   }
 
   private renderAutoSection(containerEl: HTMLElement): void {
@@ -130,7 +116,7 @@ export class GraphNodeWeightSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("启用自动权重")
-      .setDesc("按其他笔记通过内部链接（[[...]]、嵌入、带别名或标题的链接）引用本笔记的次数放大节点；来自自身的链接不计入。")
+      .setDesc("按其他笔记通过内部链接（[[...]]、嵌入、带别名或标题的链接）引用本笔记的次数提升颜色；来自自身的链接不计入。")
       .addToggle((toggle) =>
         toggle.setValue(settings.autoEnabled).onChange(async (value) => {
           await this.plugin.updateSettings((draft) => {
@@ -143,8 +129,8 @@ export class GraphNodeWeightSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName(`自动权重强度（默认 ${DEFAULT_SETTINGS.autoStrength.toFixed(2)}）`)
       .setDesc(
-        "系数 = 1 + 强度 × min(1, log₂(1 + 反向链接数) ÷ log₂(17))。" +
-          "1 条引用约 ×1.15，4 条约 ×1.34，16 条及以上封顶 ×1.60（默认强度）；设为 0 等同于关闭自动放大。",
+        "自动分 = 强度 × min(1, log₂(1 + 反向链接数) ÷ log₂(17))，与手动分相加后决定颜色。" +
+          "默认 0.60 时：1 条引用约 0.15，4 条约 0.34，16 条及以上封顶 0.60（最高到粉色档）；设为 0 等同于关闭自动权重。",
       )
       .addSlider((slider) =>
         slider
@@ -165,7 +151,7 @@ export class GraphNodeWeightSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("启用手动权重")
-      .setDesc("读取笔记正文中的手动标记；关闭后忽略所有标记，手动系数恒为 1.00，但不会改动笔记内容。")
+      .setDesc("读取笔记正文中的手动标记；关闭后忽略所有标记，手动分恒为 0，但不会改动笔记内容。")
       .addToggle((toggle) =>
         toggle.setValue(settings.manualEnabled).onChange(async (value) => {
           await this.plugin.updateSettings((draft) => {
@@ -173,30 +159,6 @@ export class GraphNodeWeightSettingTab extends PluginSettingTab {
           });
         }),
       );
-
-    for (let index = 0; index < 5; index++) {
-      const level = index + 1;
-      const limits = LIMITS.manualMultiplier;
-      const isNeutral = DEFAULT_SETTINGS.manualMultipliers[index] === 1;
-      new Setting(containerEl)
-        .setName(`手动 ${level} 级倍率 · ${LEVEL_HINTS[index]}（默认 ×${DEFAULT_SETTINGS.manualMultipliers[index].toFixed(2)}）`)
-        .setDesc(
-          isNeutral
-            ? "默认 ×1.00，与没有标记的笔记相同。"
-            : `该等级的放大/缩小倍率，范围 ${limits.min.toFixed(2)}–${limits.max.toFixed(2)}。`,
-        )
-        .addSlider((slider) =>
-          slider
-            .setLimits(limits.min, limits.max, limits.step)
-            .setValue(settings.manualMultipliers[index])
-            .setDynamicTooltip()
-            .onChange(async (value) => {
-              await this.plugin.updateSettings((draft) => {
-                draft.manualMultipliers[index] = value;
-              });
-            }),
-        );
-    }
 
     new Setting(containerEl)
       .setName("同一笔记出现多个标记时")
@@ -315,13 +277,16 @@ export class GraphNodeWeightSettingTab extends PluginSettingTab {
 
     const help = containerEl.createDiv({ cls: "gnw-syntax-help" });
     help.createEl("p", {
-      text: "默认标记写法（写在正文任意位置，建议单独一行）：",
+      text: "默认标记写法与对应颜色（写在正文任意位置，建议单独一行）：",
     });
     const list = help.createEl("ul");
     for (let level = 5; level >= 1; level--) {
       const item = list.createEl("li");
       item.createEl("code", { text: `%%weight:${level}%%` });
-      item.appendText(` → 等级 ${level}（${LEVEL_HINTS[level - 1]}，默认倍率 ×${DEFAULT_SETTINGS.manualMultipliers[level - 1].toFixed(2)}）`);
+      const tier = tierForManualLevel(level);
+      const dot = item.createSpan({ cls: "gnw-inline-swatch" });
+      dot.style.backgroundColor = tier.hex;
+      item.appendText(` → 等级 ${level}（${LEVEL_HINTS[level - 1]}）→ 颜色：${tier.name} 色`);
     }
     help.createEl("p", {
       cls: "gnw-hint",
@@ -335,7 +300,7 @@ export class GraphNodeWeightSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("维护").setHeading();
 
     new Setting(containerEl)
-      .setName("刷新图谱节点大小")
+      .setName("刷新图谱节点颜色")
       .setDesc("重新读取反向链接索引，并重新解析可见笔记中的手动标记。")
       .addButton((button) =>
         button.setButtonText("立即刷新").onClick(() => {
@@ -345,7 +310,7 @@ export class GraphNodeWeightSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("恢复默认设置")
-      .setDesc("恢复默认大小、倍率、1–5 级语法和开关；不会修改笔记内容。")
+      .setDesc("恢复默认开关、自动权重强度、1–5 级语法；不会修改笔记内容。")
       .addButton((button) =>
         button
           .setButtonText("恢复默认")
@@ -371,7 +336,7 @@ export class GraphNodeWeightSettingTab extends PluginSettingTab {
     if (status.attachedRenderers === 0) {
       el.addClass("is-idle");
       el.createSpan({ cls: "gnw-status-dot" });
-      el.createSpan({ text: "尚未检测到图谱视图。打开全局图谱或局部图谱后会自动接管节点大小。" });
+      el.createSpan({ text: "尚未检测到图谱视图。打开全局图谱或局部图谱后会自动接管节点颜色。" });
       return;
     }
 
@@ -379,7 +344,7 @@ export class GraphNodeWeightSettingTab extends PluginSettingTab {
       el.addClass("is-warning");
       el.createSpan({ cls: "gnw-status-dot" });
       el.createSpan({
-        text: "已检测到图谱视图，但当前 Obsidian 没有可写的节点 getSize 接口；已安全退回原生节点大小，不会影响图谱使用。",
+        text: "已检测到图谱视图，但当前 Obsidian 没有可写的节点 getFillColor 接口；已安全退回原生节点颜色，不会影响图谱使用。",
       });
       return;
     }
@@ -388,7 +353,7 @@ export class GraphNodeWeightSettingTab extends PluginSettingTab {
     el.createSpan({ cls: "gnw-status-dot" });
     let text = `已接管 ${status.attachedRenderers} 个图谱视图，共 ${status.patchedNodes} 个节点。`;
     if (status.skippedNodes > 0) {
-      text += ` 另有 ${status.skippedNodes} 个节点未接管，继续使用原生大小。`;
+      text += ` 另有 ${status.skippedNodes} 个节点未接管，继续使用原生颜色。`;
     }
     if (status.lastProblem) {
       text += ` 最近问题：${status.lastProblem}`;

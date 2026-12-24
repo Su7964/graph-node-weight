@@ -19,23 +19,18 @@ describe("normalizeSettings", () => {
     }
     const normalized = normalizeSettings(undefined);
     expect(normalized).not.toBe(DEFAULT_SETTINGS);
-    expect(normalized.manualMultipliers).not.toBe(DEFAULT_SETTINGS.manualMultipliers);
   });
 
   it("keeps valid partial overrides and drops unknown fields", () => {
     const settings = normalizeSettings({
-      baseSize: 16,
       autoStrength: 0.4,
-      manualMultipliers: [0.9, 1.05, 1.2, 1.5, 2],
       duplicateStrategy: "min",
       manualPrefix: "{{w:",
       manualSuffix: "}}",
       customRegex: "x",
       unknownField: "ignored",
     });
-    expect(settings.baseSize).toBe(16);
     expect(settings.autoStrength).toBe(0.4);
-    expect(settings.manualMultipliers).toEqual([0.9, 1.05, 1.2, 1.5, 2]);
     expect(settings.duplicateStrategy).toBe("min");
     expect(settings.manualPrefix).toBe("{{w:");
     expect(settings.manualSuffix).toBe("}}");
@@ -44,35 +39,31 @@ describe("normalizeSettings", () => {
     expect("unknownField" in settings).toBe(false);
   });
 
-  it("clamps numeric fields to their allowed ranges", () => {
+  it("drops legacy node-size fields from older data.json files", () => {
     const settings = normalizeSettings({
-      baseSize: 999,
-      minSize: -10,
-      maxSize: 1,
-      autoStrength: 5,
-      manualMultipliers: [-1, 0.7, 1, 2, 99],
+      baseSize: 16,
+      minSize: 4,
+      maxSize: 60,
+      manualMultipliers: [0.8, 1, 1.25, 1.5, 1.8],
+      autoEnabled: false,
     });
-    expect(settings.baseSize).toBe(40);
-    expect(settings.minSize).toBe(2);
-    expect(settings.maxSize).toBe(4);
-    expect(settings.autoStrength).toBe(1);
-    expect(settings.manualMultipliers).toEqual([0.5, 0.7, 1, 2, 3]);
+    expect(settings.autoEnabled).toBe(false);
+    expect(settings).toEqual({ ...DEFAULT_SETTINGS, autoEnabled: false });
+    expect("baseSize" in settings).toBe(false);
+    expect("manualMultipliers" in settings).toBe(false);
   });
 
-  it("fills missing multiplier slots and replaces non-finite values with defaults", () => {
-    const partial = normalizeSettings({ manualMultipliers: [1.2, Number.NaN, "2"] });
-    expect(partial.manualMultipliers).toEqual([1.2, 1.0, 1.25, 1.5, 1.8]);
-
-    const nonFinite = normalizeSettings({
-      baseSize: Number.POSITIVE_INFINITY,
-      autoStrength: Number.NaN,
-      minSize: "10",
-      maxSize: null,
-    });
-    expect(nonFinite.baseSize).toBe(DEFAULT_SETTINGS.baseSize);
-    expect(nonFinite.autoStrength).toBe(DEFAULT_SETTINGS.autoStrength);
-    expect(nonFinite.minSize).toBe(DEFAULT_SETTINGS.minSize);
-    expect(nonFinite.maxSize).toBe(DEFAULT_SETTINGS.maxSize);
+  it("clamps autoStrength into 0..1 and replaces non-finite values with defaults", () => {
+    expect(normalizeSettings({ autoStrength: 5 }).autoStrength).toBe(1);
+    expect(normalizeSettings({ autoStrength: -2 }).autoStrength).toBe(0);
+    expect(normalizeSettings({ autoStrength: 0.35 }).autoStrength).toBe(0.35);
+    expect(normalizeSettings({ autoStrength: Number.NaN }).autoStrength).toBe(DEFAULT_SETTINGS.autoStrength);
+    expect(normalizeSettings({ autoStrength: Number.POSITIVE_INFINITY }).autoStrength).toBe(
+      DEFAULT_SETTINGS.autoStrength,
+    );
+    expect(normalizeSettings({ autoStrength: "0.9" as unknown as number }).autoStrength).toBe(
+      DEFAULT_SETTINGS.autoStrength,
+    );
   });
 
   it("falls back for invalid enum and non-matching string fields", () => {
@@ -98,13 +89,12 @@ describe("normalizeSettings", () => {
     expect(settings.autocompleteEnabled).toBe(true);
   });
 
-  it("does not mutate the input object or its arrays", () => {
-    const raw = { manualMultipliers: [9, 9, 9, 9, 9], baseSize: 1000 };
+  it("does not mutate the input object", () => {
+    const raw = { autoStrength: 0.5, manualPrefix: "%%w:" };
     const snapshot = JSON.stringify(raw);
     const settings = normalizeSettings(raw);
-    settings.manualMultipliers[0] = 123;
+    settings.manualPrefix = "changed";
     expect(JSON.stringify(raw)).toBe(snapshot);
-    expect(raw.manualMultipliers[0]).toBe(9);
   });
 });
 

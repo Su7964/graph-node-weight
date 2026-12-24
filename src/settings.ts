@@ -7,23 +7,17 @@ export const DEFAULT_REGEX_SOURCE = buildGeneratedSource(DEFAULT_PREFIX, DEFAULT
 
 export type DuplicateStrategy = "max" | "min" | "first" | "last";
 export type SyntaxPreset = "comment" | "bracket" | "custom";
-export type ManualMultipliers = [number, number, number, number, number];
 
 export interface GraphNodeWeightSettings {
-  /** Master switch for overriding graph node sizes. */
+  /** Master switch for recolouring graph nodes. */
   enabled: boolean;
-  /** Neutral display size before auto/manual coefficients (in Obsidian's graph-size units). */
-  baseSize: number;
-  /** Lower clamp for the final node size. */
-  minSize: number;
-  /** Upper clamp for the final node size. */
-  maxSize: number;
   autoEnabled: boolean;
-  /** 0..1; auto coefficient never exceeds 1 + autoStrength. */
+  /**
+   * 0..1; share of the colour scale that backlinks can fill on their own.
+   * Default 0.6 lets 16+ inbound links reach tier 3 (pink); red stays manual.
+   */
   autoStrength: number;
   manualEnabled: boolean;
-  /** Gentle multipliers for manual levels 1..5. No marker means 1.0 (neutral). */
-  manualMultipliers: ManualMultipliers;
   duplicateStrategy: DuplicateStrategy;
   syntaxPreset: SyntaxPreset;
   /** Marker prefix followed by the level digit, then the suffix. Also drives autocomplete. */
@@ -35,11 +29,7 @@ export interface GraphNodeWeightSettings {
 }
 
 export const LIMITS = {
-  baseSize: { min: 2, max: 40, step: 0.5 },
-  minSize: { min: 2, max: 40, step: 0.5 },
-  maxSize: { min: 4, max: 80, step: 0.5 },
   autoStrength: { min: 0, max: 1, step: 0.05 },
-  manualMultiplier: { min: 0.5, max: 3, step: 0.05 },
 } as const;
 
 export const DUPLICATE_STRATEGY_OPTIONS: Record<DuplicateStrategy, string> = {
@@ -75,13 +65,9 @@ export const SYNTAX_PRESETS: Record<SyntaxPreset, SyntaxPresetInfo> = {
 
 export const DEFAULT_SETTINGS: GraphNodeWeightSettings = {
   enabled: true,
-  baseSize: 12,
-  minSize: 6,
-  maxSize: 40,
   autoEnabled: true,
   autoStrength: 0.6,
   manualEnabled: true,
-  manualMultipliers: [0.8, 1.0, 1.25, 1.5, 1.8],
   duplicateStrategy: "max",
   syntaxPreset: "comment",
   manualPrefix: DEFAULT_PREFIX,
@@ -102,24 +88,12 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-function clampSetting(value: unknown, fallback: number, min: number, max: number): number {
-  return clamp(finiteNumber(value, fallback), min, max);
-}
-
 function booleanSetting(value: unknown, fallback: boolean): boolean {
   return typeof value === "boolean" ? value : fallback;
 }
 
 function stringSetting(value: unknown, fallback: string): string {
   return typeof value === "string" ? value : fallback;
-}
-
-function normalizeMultipliers(value: unknown): ManualMultipliers {
-  const source = Array.isArray(value) ? value : [];
-  const { min, max } = LIMITS.manualMultiplier;
-  return DEFAULT_SETTINGS.manualMultipliers.map((fallback, index) =>
-    clampSetting(source[index], fallback, min, max),
-  ) as ManualMultipliers;
 }
 
 function isDuplicateStrategy(value: unknown): value is DuplicateStrategy {
@@ -132,24 +106,20 @@ function isSyntaxPreset(value: unknown): value is SyntaxPreset {
 
 /**
  * Coerce persisted/untrusted data.json into a complete, in-range settings object.
- * Unknown fields are dropped; invalid fields fall back to defaults.
+ * Unknown and removed fields (for example old sizing options) are dropped;
+ * invalid fields fall back to defaults.
  */
 export function normalizeSettings(raw: unknown): GraphNodeWeightSettings {
   const data = isRecord(raw) ? raw : {};
   return {
     enabled: booleanSetting(data.enabled, DEFAULT_SETTINGS.enabled),
-    baseSize: clampSetting(data.baseSize, DEFAULT_SETTINGS.baseSize, LIMITS.baseSize.min, LIMITS.baseSize.max),
-    minSize: clampSetting(data.minSize, DEFAULT_SETTINGS.minSize, LIMITS.minSize.min, LIMITS.minSize.max),
-    maxSize: clampSetting(data.maxSize, DEFAULT_SETTINGS.maxSize, LIMITS.maxSize.min, LIMITS.maxSize.max),
     autoEnabled: booleanSetting(data.autoEnabled, DEFAULT_SETTINGS.autoEnabled),
-    autoStrength: clampSetting(
-      data.autoStrength,
-      DEFAULT_SETTINGS.autoStrength,
+    autoStrength: clamp(
+      finiteNumber(data.autoStrength, DEFAULT_SETTINGS.autoStrength),
       LIMITS.autoStrength.min,
       LIMITS.autoStrength.max,
     ),
     manualEnabled: booleanSetting(data.manualEnabled, DEFAULT_SETTINGS.manualEnabled),
-    manualMultipliers: normalizeMultipliers(data.manualMultipliers),
     duplicateStrategy: isDuplicateStrategy(data.duplicateStrategy)
       ? data.duplicateStrategy
       : DEFAULT_SETTINGS.duplicateStrategy,

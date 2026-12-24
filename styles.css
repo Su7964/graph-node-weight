@@ -1,6 +1,7 @@
 /* Graph Node Weight - settings and suggestion UI.
    Node circles, labels and links are drawn by Obsidian's WebGL/PIXI graph
-   renderer, so their sizes are controlled in TypeScript, not with CSS. */
+   renderer, so their colours are controlled in TypeScript (getFillColor
+   tint), not with CSS. */
 
 .gnw-settings .gnw-intro,
 .gnw-settings .gnw-privacy {
@@ -154,9 +155,69 @@
   font-weight: var(--font-medium, 500);
 }
 
-.gnw-suggestion-multiplier {
+.gnw-suggestion-color {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
+}
+
+.gnw-suggestion-swatch,
+.gnw-inline-swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border: 1px solid var(--background-modifier-border-hover, rgba(128, 128, 128, 0.6));
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+
+/* Colour tier legend in settings */
+.gnw-palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+
+.gnw-palette-item {
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 6px);
+  background: var(--background-secondary);
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+}
+
+.gnw-palette-swatch {
+  width: 22px;
+  height: 22px;
+  margin-bottom: 6px;
+  border: 1px solid var(--background-modifier-border-hover, rgba(128, 128, 128, 0.6));
+  border-radius: 50%;
+}
+
+.gnw-palette-name {
+  color: var(--text-normal);
+  font-weight: var(--font-medium, 500);
+}
+
+.gnw-palette-hex {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+}
+
+.gnw-palette-hint {
+  margin-top: 2px;
+  color: var(--text-muted);
+}
+
+.gnw-settings .gnw-palette-note {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
 }
 
 .gnw-suggestion-marker {

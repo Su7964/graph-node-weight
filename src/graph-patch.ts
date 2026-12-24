@@ -1,26 +1,29 @@
-import { computeNodeSize, type SizingConfig } from "./sizing";
+import { computeWeightTier, WEIGHT_TIER_RGB, type WeightColorConfig } from "./colors";
 
+/** Structural view of an Obsidian GraphNode (internal API, version tolerant). */
 export interface GraphNodeLike {
   id?: unknown;
-  getSize?: (...args: unknown[]) => number;
+  /** "" for regular notes; "focused" / "tag" / "unresolved" / "attachment" otherwise. */
+  type?: unknown;
+  getFillColor?: (...args: unknown[]) => unknown;
   [key: string]: unknown;
 }
 
+/** Structural view of the PIXI-backed graph renderer owned by a graph view. */
 export interface GraphRendererLike {
   nodes?: GraphNodeLike[] | null;
   setData?: (...args: unknown[]) => unknown;
   initGraphics?: (...args: unknown[]) => unknown;
   changed?: () => unknown;
+  getHighlightNode?: () => unknown;
   [key: string]: unknown;
 }
 
 /** The plugin's runtime settings object. Treated as immutable; a new object on every change. */
-export interface RuntimeSizingConfig extends SizingConfig {
-  enabled: boolean;
-}
+export type RuntimeColorConfig = WeightColorConfig & { enabled: boolean };
 
 /**
- * Bridge between the graph patch and plugin state. getRevision() must increase
+ * Bridge between the graph patch and plugin state. getRevision() increases
  * whenever inbound counts, loaded manual weights, or compiled syntax change.
  */
 export interface NodeWeightResolver {
@@ -36,7 +39,7 @@ export interface PatchProblem {
 }
 
 export interface GraphPatchManagerOptions {
-  getConfig: () => RuntimeSizingConfig;
+  getConfig: () => RuntimeColorConfig;
   resolver: NodeWeightResolver;
   onProblem?: (problem: PatchProblem) => void;
   onStatusChange?: () => void;
@@ -49,24 +52,16 @@ export interface PatchStatus {
   lastProblem: string | null;
 }
 
-type SizeArgs = unknown[];
-type SizeMethod = (...args: unknown[]) => number;
+type FillColorArgs = unknown[];
+type FillColorMethod = (...args: unknown[]) => unknown;
 type RendererMethodKey = "setData" | "initGraphics";
-
-interface SizeCache {
-  config: RuntimeSizingConfig;
-  revision: number;
-  id: string;
-  size: number;
-}
 
 interface NodePatch {
   state: RendererState;
-  orig: SizeMethod;
-  wrapper: SizeMethod;
+  orig: FillColorMethod;
+  wrapper: FillColorMethod;
   hadOwn: boolean;
   restored: boolean;
-  cache: SizeCache | null;
 }
 
 interface WrappedMethod {
@@ -85,25 +80,53 @@ interface RendererState {
   skippedCount: number;
 }
 
-const SAFE_FALLBACK_SIZE = 12;
 const WRAPPED_METHOD_KEYS: readonly RendererMethodKey[] = ["setData", "initGraphics"];
+
+/** Node types that keep Obsidian's native colour (tags, placeholders, attachments, local-graph centre). */
+const NATIVE_COLOR_TYPES = new Set(["focused", "tag", "unresolved", "attachment"]);
+
+/** Neutral tint returned only if the native method threw before producing a fill colour. */
+const SAFE_FALLBACK_COLOR = { rgb: 0xffffff, a: 1 };
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return (typeof value === "object" && value !== null) || typeof value === "function";
 }
 
+function alphaOf(base: unknown): number {
+  if (isObject(base)) {
+    const alpha = base.a;
+    if (typeof alpha === "number" && Number.isFinite(alpha) && alpha >= 0) return Math.min(1, alpha);
+  }
+  return 1;
+}
+
+/** True when the node should keep its native fill colour (hover highlight, special node types). */
+function keepsNativeColor(node: GraphNodeLike, renderer: GraphRendererLike): boolean {
+  try {
+    if (typeof renderer.getHighlightNode === "function" && renderer.getHighlightNode() === node) return true;
+  } catch {
+    // Highlight probing is best-effort; a failure just means we do not detect the highlight.
+  }
+  return typeof node.type === "string" && NATIVE_COLOR_TYPES.has(node.type);
+}
+
 /**
- * Safely hooks Obsidian's undocumented graph renderer.
+ * Safely hooks Obsidian's undocumented graph renderer to colour nodes by weight.
  *
- * Primary strategy: wrap each GraphNode's getSize() (the same method Obsidian
- * 1.5-1.16 uses to size circles, labels and link endpoints). Renderer.setData
- * and initGraphics are wrapped so nodes created by later graph rebuilds are
- * patched immediately.
+ * Primary strategy: wrap each GraphNode's getFillColor() (the method Obsidian
+ * 1.5-1.16 uses for circle tint, see GraphNode.render). The wrapped method asks
+ * the original for the base colour, preserves its alpha, and substitutes the
+ * tier tint computed from inbound links + manual level. Renderer.setData and
+ * initGraphics are wrapped so nodes created by later graph rebuilds are patched
+ * immediately.
  *
- * Degradation: anything unexpected is caught. Nodes without a writable getSize
- * are left native, a disabled plugin calls the original method, and any error
- * in sizing falls back to the native result. Unload restores every wrapper that
- * is still on top of the property chain.
+ * Native colours are preserved for hover highlights, the focused local-graph
+ * centre, tags, unresolved links and attachments. Node sizes are never touched.
+ *
+ * Degradation: anything unexpected is caught. Nodes without a writable
+ * getFillColor stay native, a disabled plugin or unloaded state calls the
+ * original method, and any error while evaluating a node falls back to the
+ * native result. Unload restores every wrapper still on top of the property chain.
  */
 export class GraphPatchManager {
   private readonly states = new Map<GraphRendererLike, RendererState>();
@@ -130,7 +153,7 @@ export class GraphPatchManager {
         const added = this.patchNodes(typed, state);
         if (added > 0) this.safeChanged(typed);
       } catch (error) {
-        this.reportProblem("sync-renderer", "同步图谱渲染器时出错，该图谱保持原生节点大小。", error);
+        this.reportProblem("sync-renderer", "同步图谱渲染器时出错，该图谱保持原生节点颜色。", error);
       }
     }
 
@@ -139,7 +162,7 @@ export class GraphPatchManager {
     }
   }
 
-  /** Request a redraw of every tracked graph; cached sizes are reused when config/revision match. */
+  /** Request a redraw of every tracked graph; colours are recomputed from current config/weights. */
   redrawAll(): void {
     for (const state of this.states.values()) this.safeChanged(state.renderer);
   }
@@ -199,7 +222,7 @@ export class GraphPatchManager {
             const added = manager.patchNodes(renderer, state);
             if (added > 0) manager.safeChanged(renderer);
           } catch (error) {
-            manager.reportProblem("refresh-after-data", "图谱数据更新后应用节点大小时出错，已回退到原生大小。", error);
+            manager.reportProblem("refresh-after-data", "图谱数据更新后应用节点颜色时出错，已回退到原生颜色。", error);
           }
         }
         return result;
@@ -228,7 +251,7 @@ export class GraphPatchManager {
       const added = this.patchNodes(renderer, state);
       if (added > 0) this.safeChanged(renderer);
     } catch (error) {
-      this.reportProblem("initial-patch", "初始化图谱节点大小时出错，已回退到原生大小。", error);
+      this.reportProblem("initial-patch", "初始化图谱节点着色时出错，已回退到原生颜色。", error);
     }
 
     this.emitStatusIfChanged();
@@ -238,15 +261,15 @@ export class GraphPatchManager {
   // ------------------------------------------------------------------- nodes
 
   /**
-   * Wrap getSize on every unpatched node. Returns the number of newly added
-   * node wrappers. Safe to call repeatedly; patched nodes are skipped in O(1).
+   * Wrap getFillColor on every unpatched node. Returns the number of newly
+   * added node wrappers. Safe to call repeatedly; patched nodes are skipped in O(1).
    */
   private patchNodes(renderer: GraphRendererLike, state: RendererState): number {
     let nodes: GraphNodeLike[] | null | undefined;
     try {
       nodes = renderer.nodes;
     } catch (error) {
-      this.reportProblem("read-nodes", "读取图谱节点列表失败，已回退到原生大小。", error);
+      this.reportProblem("read-nodes", "读取图谱节点列表失败，已回退到原生颜色。", error);
       return 0;
     }
     if (!Array.isArray(nodes)) {
@@ -281,41 +304,40 @@ export class GraphPatchManager {
         continue;
       }
 
-      if (typeof node.getSize !== "function") {
+      if (typeof node.getFillColor !== "function") {
         skipped += 1;
         continue;
       }
 
-      const hadOwn = Object.prototype.hasOwnProperty.call(node, "getSize");
-      const orig = node.getSize;
+      const hadOwn = Object.prototype.hasOwnProperty.call(node, "getFillColor");
+      const orig = node.getFillColor;
       const patch: NodePatch = {
         state,
         orig,
-        wrapper: null as unknown as SizeMethod,
+        wrapper: null as unknown as FillColorMethod,
         hadOwn,
         restored: false,
-        cache: null,
       };
       const manager = this;
-      const wrapper = function (this: GraphNodeLike, ...args: unknown[]): number {
+      const wrapper = function (this: GraphNodeLike, ...args: unknown[]): unknown {
         return manager.invokeNode(node, patch, args);
       };
       patch.wrapper = wrapper;
 
       try {
-        (node as { getSize?: SizeMethod }).getSize = wrapper;
-        if (node.getSize !== wrapper) throw new Error("getSize 赋值未生效");
+        (node as { getFillColor?: FillColorMethod }).getFillColor = wrapper;
+        if (node.getFillColor !== wrapper) throw new Error("getFillColor 赋值未生效");
       } catch (error) {
         patch.restored = true;
         try {
-          if (node.getSize === wrapper) {
-            if (hadOwn) (node as { getSize?: SizeMethod }).getSize = orig;
-            else delete (node as { getSize?: SizeMethod }).getSize;
+          if (node.getFillColor === wrapper) {
+            if (hadOwn) (node as { getFillColor?: FillColorMethod }).getFillColor = orig;
+            else delete (node as { getFillColor?: FillColorMethod }).getFillColor;
           }
         } catch {
           // Best-effort rollback only.
         }
-        this.reportProblem("patch-node", "无法写入某个节点的 getSize，该节点将继续使用原生大小。", error);
+        this.reportProblem("patch-node", "无法写入某个节点的 getFillColor，该节点将继续使用原生颜色。", error);
         skipped += 1;
         continue;
       }
@@ -331,39 +353,38 @@ export class GraphPatchManager {
     return added;
   }
 
-  private invokeNode(node: GraphNodeLike, patch: NodePatch, args: SizeArgs): number {
-    const state = patch.state;
-    const original = (): number => patch.orig.apply(node, args);
+  private invokeNode(node: GraphNodeLike, patch: NodePatch, args: FillColorArgs): unknown {
+    const original = (): unknown => patch.orig.apply(node, args);
+
+    let base: unknown;
+    try {
+      base = original();
+    } catch (error) {
+      this.reportProblem("native-color", "原生节点颜色计算失败，已使用安全颜色。", error);
+      base = SAFE_FALLBACK_COLOR;
+    }
 
     try {
+      const state = patch.state;
       const isActive = state.active && this.states.get(state.renderer) === state;
-      if (!isActive) return original();
+      if (!isActive) return base;
 
       const config = this.options.getConfig();
-      if (!config || !config.enabled) return original();
+      if (!config || !config.enabled) return base;
+      if (!config.autoEnabled && !config.manualEnabled) return base;
+      if (keepsNativeColor(node, state.renderer)) return base;
 
       const id = typeof node.id === "string" ? node.id : "";
-      const revision = this.options.resolver.getRevision();
-      const cached = patch.cache;
-      if (cached && cached.config === config && cached.revision === revision && cached.id === id) {
-        return cached.size;
-      }
+      if (id.length === 0) return base;
 
-      const inbound = config.autoEnabled && id.length > 0 ? this.options.resolver.getInboundCount(id) : 0;
-      const manual = config.manualEnabled && id.length > 0 ? this.options.resolver.getManualLevel(id) : null;
-      const size = computeNodeSize(config, inbound, manual);
+      const inbound = config.autoEnabled ? this.options.resolver.getInboundCount(id) : 0;
+      const manual = config.manualEnabled ? this.options.resolver.getManualLevel(id) : null;
+      const tier = computeWeightTier(config, inbound, manual);
 
-      if (!Number.isFinite(size) || size <= 0) return original();
-      patch.cache = { config, revision, id, size };
-      return size;
+      return { rgb: WEIGHT_TIER_RGB[tier], a: alphaOf(base) };
     } catch (error) {
-      this.reportProblem("evaluate-node", "计算节点大小时出错，已回退到原生大小。", error);
-      try {
-        return original();
-      } catch (nativeError) {
-        this.reportProblem("native-fallback", "原生节点大小计算也失败，已使用安全常量。", nativeError);
-        return SAFE_FALLBACK_SIZE;
-      }
+      this.reportProblem("evaluate-node", "计算节点颜色时出错，已回退到原生颜色。", error);
+      return base;
     }
   }
 
@@ -393,7 +414,7 @@ export class GraphPatchManager {
   // ------------------------------------------------------------------ detach
 
   private detach(renderer: GraphRendererLike, state: RendererState, redraw: boolean): void {
-    // Inert first: even wrappers that cannot be restored now delegate to native getSize.
+    // Inert first: even wrappers that cannot be restored now delegate to the native colour.
     state.active = false;
 
     for (const wrapped of [...state.wrappedMethods].reverse()) {
@@ -413,12 +434,12 @@ export class GraphPatchManager {
       state.patchedNodes.delete(node);
       if (!patch || patch.state !== state) continue;
 
-      if (node.getSize === patch.wrapper) {
+      if (node.getFillColor === patch.wrapper) {
         try {
-          if (patch.hadOwn) (node as { getSize?: SizeMethod }).getSize = patch.orig;
-          else delete (node as { getSize?: SizeMethod }).getSize;
+          if (patch.hadOwn) (node as { getFillColor?: FillColorMethod }).getFillColor = patch.orig;
+          else delete (node as { getFillColor?: FillColorMethod }).getFillColor;
         } catch (error) {
-          this.reportProblem("restore-node", "恢复某个节点的原生 getSize 时出错；插件接管已停用。", error);
+          this.reportProblem("restore-node", "恢复某个节点的原生 getFillColor 时出错；插件接管已停用。", error);
         }
       }
       // If another plugin wrapped on top of ours, leave that wrapper in place; ours is already inert.
@@ -441,7 +462,7 @@ export class GraphPatchManager {
     try {
       if (typeof renderer.changed === "function") renderer.changed();
     } catch (error) {
-      this.reportProblem("redraw", "请求图谱重绘失败；节点大小会在下一次重绘时生效。", error);
+      this.reportProblem("redraw", "请求图谱重绘失败；节点颜色会在下一次重绘时生效。", error);
     }
   }
 

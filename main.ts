@@ -7,7 +7,6 @@ import {
   normalizeSettings,
   type CompiledManualSyntax,
   type GraphNodeWeightSettings,
-  type ManualMultipliers,
 } from "./src/settings";
 import { GraphNodeWeightSettingTab } from "./src/settings-tab";
 import { WeightService } from "./src/weights";
@@ -145,10 +144,7 @@ export default class GraphNodeWeightPlugin extends Plugin {
   ): Promise<void> {
     if (this.disposed) return;
 
-    const draft: GraphNodeWeightSettings = {
-      ...this.settings,
-      manualMultipliers: [...this.settings.manualMultipliers] as ManualMultipliers,
-    };
+    const draft: GraphNodeWeightSettings = { ...this.settings };
     mutator(draft);
     this.settings = normalizeSettings(draft);
 
@@ -184,7 +180,7 @@ export default class GraphNodeWeightPlugin extends Plugin {
     if (this.disposed) return;
     this.service.clearManualCache();
     this.recomputeNow();
-    if (showNotice) new Notice("Graph Node Weight：已刷新图谱节点权重。");
+    if (showNotice) new Notice("Graph Node Weight：已刷新图谱节点颜色。");
   }
 
   private recomputeNow(): void {
@@ -350,7 +346,7 @@ export default class GraphNodeWeightPlugin extends Plugin {
 
     this.addCommand({
       id: "refresh-graph-node-weights",
-      name: "刷新图谱节点大小",
+      name: "刷新图谱节点颜色",
       callback: () => this.refreshGraph(true),
     });
 
