@@ -237,28 +237,6 @@ src/settings-tab.ts     设置面板与色板说明
 tests/                  Vitest 单元测试
 ```
 
-### 已发布信息
-
-- 仓库：<https://github.com/Su7964/graph-node-weight>
-- 默认分支：`main`
-- 首个 Release：`1.0.0`（标签名必须与 `manifest.json` 的 `version` **完全一致，不加 `v` 前缀**；Obsidian 安装插件时按 `releases/download/<version>/main.js` 下载，加 `v` 会导致应用内下载 404）
-- Release 资产：`main.js`、`manifest.json`、`styles.css`
-
-后续版本发布流程（已安装 `gh` 并登录时）：
-
-```bash
-# 1. 修改 manifest.json / versions.json 的版本号并提交
-npm run check
-
-# 2. 打标签（无 v 前缀）并推送
-VERSION=$(node -p "require('./manifest.json').version")
-git tag "$VERSION" && git push origin "$VERSION"
-
-# 3. 创建 Release 并上传三个资产
-gh release create "$VERSION" main.js manifest.json styles.css \
-  --title "Graph Node Weight $VERSION" \
-  --notes "Graph Node Weight $VERSION"
-```
 
 ---
 
