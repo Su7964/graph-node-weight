@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+
+# Local build output (rebuilt by `npm run build`; uploaded as release assets)
+main.js
+main.js.map
+*.js.map
+dist/
+build/
+coverage/
+
+# Obsidian vault / plugin runtime data
+.obsidian/
+data.json
+data.json.bak
+workspace.json
+workspace-mobile.json
+
+# Secrets and credentials - never commit these
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.token
+.npmrc
+.npmrc.*
+auth.json
+secrets.json
+gh-token*
+github-token*
+
+# Editor / OS noise
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# WorkBuddy / local agent runtime data
+.workbuddy/

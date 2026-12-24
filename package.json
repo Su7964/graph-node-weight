@@ -1,0 +1,32 @@
+{
+  "name": "graph-node-weight",
+  "version": "1.0.0",
+  "description": "Obsidian plugin that sizes graph nodes by inbound backlinks and manual 1-5 weight markers in notes.",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "node esbuild.config.mjs production",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify": "node scripts/verify-build.mjs",
+    "check": "npm run typecheck && npm run test && npm run build && npm run verify"
+  },
+  "keywords": [
+    "obsidian",
+    "obsidian-plugin",
+    "graph",
+    "backlinks",
+    "knowledge-graph"
+  ],
+  "author": "Graph Node Weight contributors",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "obsidian": "1.16.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,170 @@
+/* Graph Node Weight - settings and suggestion UI.
+   Node circles, labels and links are drawn by Obsidian's WebGL/PIXI graph
+   renderer, so their sizes are controlled in TypeScript, not with CSS. */
+
+.gnw-settings .gnw-intro,
+.gnw-settings .gnw-privacy {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.55;
+  margin: 0 0 16px;
+}
+
+.gnw-settings .gnw-privacy {
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+/* Compatibility status line */
+.gnw-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 4px 0 18px;
+  padding: 9px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 6px);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+}
+
+.gnw-status-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+
+.gnw-status.is-ok .gnw-status-dot {
+  background: var(--color-green, #3fb950);
+}
+
+.gnw-status.is-warning {
+  border-color: var(--color-orange, #d29922);
+}
+
+.gnw-status.is-warning .gnw-status-dot {
+  background: var(--color-orange, #d29922);
+}
+
+.gnw-status.is-idle .gnw-status-dot {
+  background: var(--text-faint);
+}
+
+/* Manifest syntax feedback */
+.gnw-syntax-info,
+.gnw-field-error,
+.gnw-field-warning {
+  margin: 4px 0 14px;
+  padding: 8px 10px;
+  border-radius: var(--radius-s, 6px);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.gnw-syntax-info {
+  background: var(--background-secondary);
+  color: var(--text-muted);
+}
+
+.gnw-syntax-info code {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: var(--radius-s, 4px);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.gnw-field-error {
+  border: 1px solid var(--text-error);
+  color: var(--text-error);
+  background: var(--background-primary);
+}
+
+.gnw-field-warning {
+  border: 1px solid var(--color-orange, #d29922);
+  color: var(--text-warning, var(--text-normal));
+  background: var(--background-primary);
+}
+
+.gnw-syntax-help {
+  margin: 8px 0 18px;
+  padding: 10px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 6px);
+  background: var(--background-secondary);
+  font-size: var(--font-ui-small);
+  line-height: 1.55;
+}
+
+.gnw-syntax-help p {
+  margin: 4px 0;
+}
+
+.gnw-syntax-help ul {
+  margin: 6px 0 8px;
+  padding-left: 20px;
+}
+
+.gnw-syntax-help li {
+  margin: 4px 0;
+}
+
+.gnw-syntax-help code {
+  padding: 1px 6px;
+  border-radius: var(--radius-s, 4px);
+  background: var(--background-primary);
+  font-family: var(--font-monospace);
+  color: var(--text-normal);
+}
+
+.gnw-hint {
+  color: var(--text-muted);
+}
+
+/* Editor autocomplete and insert-marker modal */
+.gnw-suggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.gnw-suggestion-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.gnw-suggestion-title {
+  color: var(--text-normal);
+  font-weight: var(--font-medium, 500);
+}
+
+.gnw-suggestion-multiplier {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.gnw-suggestion-marker {
+  padding: 1px 6px;
+  border-radius: var(--radius-s, 4px);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
