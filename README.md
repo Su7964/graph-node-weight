@@ -162,13 +162,6 @@
 2. 在 BRAT 设置中点击 **Add Beta plugin**，输入 `Su7964/graph-node-weight`。
 3. 添加后回到第三方插件列表启用 **Graph Node Weight**。
 
-### 社区插件市场（应用内插件页面）
-
-仓库与 Release 已按 Obsidian 社区目录规范准备好（`manifest.json`、`versions.json`、`LICENSE`、Release 资产齐全）。要出现在 Obsidian 应用内的插件市场列表中，还需由仓库所有者用 Obsidian 账号在 <https://community.obsidian.md> 提交一次：
-
-1. 登录 community.obsidian.md 并关联 GitHub 账号 `Su7964`（用于验证仓库归属）。
-2. 在个人主页选择添加插件，填入仓库 `Su7964/graph-node-weight`。
-3. 等待自动审核通过并发布后，所有用户即可在 **设置 → 第三方插件 → 浏览** 中搜索 **Graph Node Weight** 直接安装。
 
 ---
 
