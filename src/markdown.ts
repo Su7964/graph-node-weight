@@ -1,6 +1,7 @@
 import type { DuplicateStrategy } from "./settings";
 
-const MASK = "\u0000";
+// Char-code construction keeps the NUL placeholder out of regex literals.
+const MASK = String.fromCharCode(0);
 
 function maskRange(chars: string[], start: number, end: number): void {
   const from = Math.max(0, start);
@@ -203,9 +204,10 @@ function maskInlineCode(chars: string[]): void {
   }
 }
 
-const URL_SCHEME_RE = /\b[a-z][a-z0-9+.-]{1,15}:\/\/[^\s<>"'`\u0000，。；：！？、）】》」』]+/gi;
-const WWW_RE = /\bwww\.[^\s<>"'`\u0000，。；：！？、）】》」』]+/gi;
-const MAILTO_RE = /\bmailto:[^\s<>"'`\u0000，。；：！？、）】》」』]+/gi;
+const URL_TAIL = `[^\\s<>"'\`${MASK}，。；：！？、）】》」』]+`;
+const URL_SCHEME_RE = new RegExp(`\\b[a-z][a-z0-9+.-]{1,15}://${URL_TAIL}`, "gi");
+const WWW_RE = new RegExp(`\\bwww\\.${URL_TAIL}`, "gi");
+const MAILTO_RE = new RegExp(`\\bmailto:${URL_TAIL}`, "gi");
 const EMAIL_RE = /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi;
 const MD_LINK_DEST_RE = /\]\(\s*<?([^)\s>]+)>?(?:\s+["'][^"']*["'])?\s*\)/g;
 const REF_DEF_RE = /^[ \t]{0,3}\[[^\]\r\n]+\]:[ \t]*(?:<([^>\r\n]+)>|(\S+))/gm;
@@ -293,7 +295,7 @@ export function maskIgnoredRegions(text: string): string {
   maskBlocks(chars, text);
   maskInlineCode(chars);
   maskUrls(chars);
-  return chars.join("").replace(/\u0000/g, " ");
+  return chars.join("").split(MASK).join(" ");
 }
 
 function toLevel(raw: string | undefined): number | null {

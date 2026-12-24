@@ -339,13 +339,13 @@ export default class GraphNodeWeightPlugin extends Plugin {
 
   private addCommands(): void {
     this.addCommand({
-      id: "insert-manual-weight",
+      id: "insert-weight-marker",
       name: "插入手动权重标记（1–5）",
       callback: () => this.openManualWeightPicker(),
     });
 
     this.addCommand({
-      id: "refresh-graph-node-weights",
+      id: "refresh-node-colors",
       name: "刷新图谱节点颜色",
       callback: () => this.refreshGraph(true),
     });

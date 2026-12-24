@@ -3,6 +3,13 @@
    renderer, so their colours are controlled in TypeScript (getFillColor
    tint), not with CSS. */
 
+/* Declarative setting rows that render custom blocks (status, palette, help). */
+.gnw-settings .setting-item.gnw-setting-block {
+  display: block;
+  padding: 8px 0;
+  border-top: 0;
+}
+
 .gnw-settings .gnw-intro,
 .gnw-settings .gnw-privacy {
   color: var(--text-muted);

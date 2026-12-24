@@ -1,273 +1,274 @@
 # Graph Node Weight
 
-一个 Obsidian 社区插件：让**关系图谱（Graph View / Local Graph）**的节点按权重着色，权重由两类因素共同决定：
+> 中文说明：[README.zh-CN.md](README.zh-CN.md)
 
-- **自动权重**：每条笔记被其他笔记内部链接（`[[...]]`）引用的次数（反向链接数）。
-- **手动权重**：在笔记正文写入 1–5 级权重标记，显式设置该笔记的权重。
+An Obsidian community plugin that colors nodes in the **Graph View / Local Graph** by weight, which is determined by two factors:
 
-颜色由低到高为：**白 → 蓝 → 紫 → 粉 → 红**。节点大小保持 Obsidian 原生表现，本插件不做任何缩放。
+- **Automatic weight**: how many times a note is referenced by other notes through internal links (`[[...]]`) (its inbound backlink count).
+- **Manual weight**: a 1–5 level weight marker written in the note body that explicitly sets the note's weight.
+
+Colors from low to high: **white → blue → purple → pink → red**. Node sizes keep Obsidian's native behavior; this plugin does not scale them.
 
 ```
-自动分 = 自动强度 × min(1, log₂(1 + 反向链接数) ÷ log₂(17))     （默认强度 0.60，范围 0 ~ 0.60）
-手动分 = (等级 - 1) ÷ 4                                      （1 级 0，2 级 0.25，3 级 0.5，4 级 0.75，5 级 1）
-综合分 = min(1, 自动分 + 手动分)
-档位   = floor(综合分 × 5)   → 0 白 / 1 蓝 / 2 紫 / 3 粉 / 4 红
+auto score   = auto strength × min(1, log₂(1 + inbound backlinks) ÷ log₂(17))   (default strength 0.60, range 0–0.60)
+manual score = (level - 1) ÷ 4                                                (level 1 → 0, 2 → 0.25, 3 → 0.5, 4 → 0.75, 5 → 1)
+total score  = min(1, auto score + manual score)
+tier         = floor(total score × 5)   → 0 white / 1 blue / 2 purple / 3 pink / 4 red
 ```
 
-> 没有手动标记的笔记，手动分为 `0`，不会被误当成 1 级以外的颜色；没有反向链接也没有标记的笔记为白色档。
+> A note without a manual marker has a manual score of `0` and is not mistaken for a level; a note with neither inbound links nor a marker falls in the white tier.
 
 ---
 
-## 颜色档位
+## Color tiers
 
-| 档位 | 颜色 | 色值 | 仅手动标记 | 仅反向链接（默认强度 0.60） |
+| Tier | Color | Hex | Manual marker alone | Backlinks alone (default strength 0.60) |
 | --- | --- | --- | --- | --- |
-| 0 | 白 | `#FFFFFF` | 1 级 / 无标记 | 0–1 条 |
-| 1 | 蓝 | `#4C9AFF` | 2 级 | 2–5 条 |
-| 2 | 紫 | `#A66BFF` | 3 级 | 6–15 条 |
-| 3 | 粉 | `#FF6FB5` | 4 级 | 16 条及以上（自动分封顶 0.60） |
-| 4 | 红 | `#FF4D4F` | 5 级 | 默认强度下不会仅靠反向链接到达；把强度调到 ≥ 0.80 后 16 条以上可到红 |
+| 0 | White | `#FFFFFF` | Level 1 / no marker | 0–1 links |
+| 1 | Blue | `#4C9AFF` | Level 2 | 2–5 links |
+| 2 | Purple | `#A66BFF` | Level 3 | 6–15 links |
+| 3 | Pink | `#FF6FB5` | Level 4 | 16+ links (auto score caps at 0.60) |
+| 4 | Red | `#FF4D4F` | Level 5 | Not reachable from backlinks alone at default strength; raise strength to ≥ 0.80 and 16+ links can reach red |
 
-手动分与自动分是**相加**关系，所以高等级标记叠加引用会升档，例如：
+Manual and automatic scores are **added together**, so a high manual level stacks with inbound links to raise the tier, for example:
 
-| 笔记情况 | 综合分 | 颜色 |
+| Note | Total score | Color |
 | --- | --- | --- |
-| 无引用、无标记 | 0.00 | 白 |
-| `%%weight:1%%`，无引用 | 0.00 | 白 |
-| `%%weight:2%%`，无引用 | 0.25 | 蓝 |
-| 无标记，3 条反向链接 | 0.29 | 蓝 |
-| 无标记，8 条反向链接 | 0.42 | 紫 |
-| `%%weight:2%%`，2 条反向链接 | 0.48 | 紫 |
-| `%%weight:3%%`，无引用 | 0.50 | 紫 |
-| 无标记，16 条以上反向链接 | 0.60 | 粉 |
-| `%%weight:4%%`，无引用 | 0.75 | 粉 |
-| `%%weight:4%%`，1 条反向链接 | 0.90 | 红 |
-| `%%weight:5%%`，无引用 | 1.00 | 红 |
+| No backlinks, no marker | 0.00 | White |
+| `%%weight:1%%`, no backlinks | 0.00 | White |
+| `%%weight:2%%`, no backlinks | 0.25 | Blue |
+| No marker, 3 inbound links | 0.29 | Blue |
+| No marker, 8 inbound links | 0.42 | Purple |
+| `%%weight:2%%`, 2 inbound links | 0.48 | Purple |
+| `%%weight:3%%`, no backlinks | 0.50 | Purple |
+| No marker, 16+ inbound links | 0.60 | Pink |
+| `%%weight:4%%`, no backlinks | 0.75 | Pink |
+| `%%weight:4%%`, 1 inbound link | 0.90 | Red |
+| `%%weight:5%%`, no backlinks | 1.00 | Red |
 
-> 颜色档位默认值定义在 `src/colors.ts` 的 `WEIGHT_PALETTE`，修改色值或调换顺序后重新执行 `npm run build` 即可。
+> Default tier colors are defined in `WEIGHT_PALETTE` in `src/colors.ts`. Change the hex values or reorder them and run `npm run build` again.
 
 ---
 
-## 功能特性
+## Features
 
-| 功能 | 说明 |
+| Feature | Details |
 | --- | --- |
-| 自动权重 | 按 `resolvedLinks` 汇总反向链接数，使用 `log2` 平滑映射，16 条引用后饱和 |
-| 手动 1–5 级权重 | 在正文写标记即可，1 级白、2 级蓝、3 级紫、4 级粉、5 级红；多标记默认取最高级 |
-| 输入自动补全 | 在编辑器中输入前缀（默认 `%%`）自动弹出 1–5 级候选并显示对应颜色，回车插入完整标记 |
-| 命令面板 | `插入手动权重标记（1–5）`、`刷新图谱节点颜色`、切换自动/手动权重 |
-| 可配置语法 | 内置注释型 `%%weight:5%%`、双方括号型 `[[weight:5]]`、自定义前缀/后缀或自定义正则 |
-| 忽略区域 | 代码块、行内代码、URL、YAML frontmatter 中的标记不会被误识别 |
-| 保留原生颜色 | 悬停高亮、局部图谱中心节点、标签、未解析链接、附件节点不着色 |
-| 可恢复 | 卸载插件或关闭开关时，还原每个节点的原生 `getFillColor()` |
+| Automatic weight | Counts inbound backlinks from `resolvedLinks` and maps them smoothly with `log2`, saturating after 16 links |
+| Manual 1–5 weight | Write a marker in the note body: level 1 white, 2 blue, 3 purple, 4 pink, 5 red; multiple markers default to the highest level |
+| Input autocomplete | Typing the prefix (default `%%`) in the editor pops up levels 1–5 with their colors; press Enter to insert the full marker |
+| Command palette | `插入手动权重标记（1–5）`, `刷新图谱节点颜色`, toggle automatic weight, toggle manual weight |
+| Configurable syntax | Built-in comment syntax `%%weight:5%%`, double-bracket syntax `[[weight:5]]`, custom prefix/suffix, or a custom regular expression |
+| Ignored regions | Markers inside code blocks, inline code, URLs, and YAML frontmatter are never recognized |
+| Native colors preserved | Hover highlights, the local-graph center node, tags, unresolved links, and attachment nodes are not recolored |
+| Reversible | Disabling the plugin or its master switch restores each node's native `getFillColor()` |
 
 ---
 
-## 手动权重语法
+## Manual weight syntax
 
-### 默认语法（注释型，推荐）
+### Default syntax (comment style, recommended)
 
-在正文中写：
+Write this in the note body:
 
 ```markdown
 %%weight:5%%
 ```
 
-阅读视图与实时预览中，`%%...%%` 是 Obsidian 注释，**不可见、不占排版**。数字只能是 `1`–`5`，允许数字两侧有空格或制表符：
+In reading view and Live Preview, `%%...%%` is an Obsidian comment, so it is **invisible and does not affect layout**. Only the digits `1`–`5` are accepted; spaces or tabs around the digit are allowed:
 
 ```markdown
-%%weight: 5 %%    ✅ 合法
-%%weight:5%%      ✅ 合法
-%%weight:0%%      ❌ 忽略
-%%weight:6%%      ❌ 忽略
-%%weight:5.0%%    ❌ 忽略
-%%weight：5%%     ❌ 忽略（全角冒号不是 ASCII 冒号）
+%%weight: 5 %%    ✅ valid
+%%weight:5%%      ✅ valid
+%%weight:0%%      ❌ ignored
+%%weight:6%%      ❌ ignored
+%%weight:5.0%%    ❌ ignored
+%%weight：5%%     ❌ ignored (full-width colon is not an ASCII colon)
 ```
 
-### 五级权重与对应颜色
+### Five weight levels and their colors
 
-| 等级 | 标记 | 单独使用时颜色 | 手动分 |
+| Level | Marker | Color when used alone | Manual score |
 | --- | --- | --- | --- |
-| 1 | `%%weight:1%%` | 白 | 0 |
-| 2 | `%%weight:2%%` | 蓝 | 0.25 |
-| 3 | `%%weight:3%%` | 紫 | 0.50 |
-| 4 | `%%weight:4%%` | 粉 | 0.75 |
-| 5 | `%%weight:5%%` | 红 | 1.00 |
+| 1 | `%%weight:1%%` | White | 0 |
+| 2 | `%%weight:2%%` | Blue | 0.25 |
+| 3 | `%%weight:3%%` | Purple | 0.50 |
+| 4 | `%%weight:4%%` | Pink | 0.75 |
+| 5 | `%%weight:5%%` | Red | 1.00 |
 
-### 多标记冲突处理
+### Handling multiple marker conflicts
 
-同一篇笔记出现多个手动标记时，由设置项 **「同一笔记出现多个标记时」** 决定：
+When a note contains multiple manual markers, the **When a note has multiple markers** setting decides which one wins:
 
-| 策略 | 行为 |
+| Strategy | Behavior |
 | --- | --- |
-| 取最高等级（默认） | `%%weight:2%% %%weight:5%%` → 5（红） |
-| 取最低等级 | 同上 → 2（蓝） |
-| 取最先出现的 | 同上 → 2（蓝） |
-| 取最后出现的 | 同上 → 5（红） |
+| Highest level (default) | `%%weight:2%% %%weight:5%%` → 5 (red) |
+| Lowest level | Same → 2 (blue) |
+| First in the note | Same → 2 (blue) |
+| Last in the note | Same → 5 (red) |
 
-### 其他内置语法
+### Other built-in syntaxes
 
-- **双方括号型**：`[[weight:5]]`（在设置 → 语法预设中切换）。
-  ⚠️ 注意：`[[weight:5]]` 同时是一条内部链接，Obsidian 会把它解析成一个名为 `weight:5` 的未创建链接节点。若不想污染图谱，请使用默认的 `%%weight:5%%`，或改用自定义正则。
-- **自定义**：在设置中自由填写「标记前缀」「标记后缀」（例如前缀 `{{w:`、后缀 `}}`），或直接填写带捕获组的自定义正则（至少 1 个捕获组，返回值按 1–5 解析，其余忽略）。
-- 自定义正则无效、缺少捕获组，或前缀后缀同时为空时，插件不会报错崩溃，而是**自动降级**：优先用前缀/后缀生成规则，再退回 `%%weight:5%%`，并在设置页与启动时给出提示。
+- **Double brackets**: `[[weight:5]]` (switch via Settings → syntax preset).
+  ⚠️ Note: `[[weight:5]]` is also an internal link, so Obsidian resolves it as an unresolved link node named `weight:5`. If you do not want to pollute the graph, use the default `%%weight:5%%` or a custom regex instead.
+- **Custom**: fill in **marker prefix** and **marker suffix** freely (for example prefix `{{w:` and suffix `}}`), or provide a custom regular expression with at least one capture group whose value is parsed as 1–5 (other groups are ignored).
+- When a custom regex is invalid, lacks a capture group, or both prefix and suffix are empty, the plugin does not throw or crash; it **degrades automatically**: first to a rule generated from the prefix/suffix, then to `%%weight:5%%`, and shows a notice in the settings tab and at startup.
 
-### 一定不会被识别的位置
+### Places that are never recognized
 
-- YAML frontmatter（文档开头的 `--- ... ---` 或 `--- ... ...`）
-- 围栏代码块（`` ``` ``、`` ~~~ ``，含嵌套在引用/列表中的围栏，以及 ```` ```` ```` 这类更长围栏）
-- 行内代码（`` `code` ``, ```` ``code`` ````）
-- 裸 URL、`<autolink>`、`obsidian://`、`ftp://`、`mailto:`、`www.` 地址
-- Markdown 链接/图片的 URL 目标部分（`[文字](链接)` 中的链接部分；文字部分的标记仍有效）
-- 引用式链接定义（`[ref]: url`）
+- YAML frontmatter (`--- ... ---` or `--- ... ...` at the start of a document)
+- Fenced code blocks (`` ``` `` and `` ~~~ ``, including fences nested inside blockquotes or lists and longer fences such as ```` ```` ````)
+- Inline code (`` `code` ``, ```` ``code`` ````)
+- Bare URLs, `<autolink>`, `obsidian://`, `ftp://`, `mailto:`, and `www.` addresses
+- The URL destination part of Markdown links and images (the link part of `[text](link)`; markers in the text part still count)
+- Reference-style link definitions (`[ref]: url`)
 
 ---
 
-## 安装
+## Installation
 
-### 手动安装（开发/测试）
+### Manual installation (development/testing)
 
-1. 构建插件：
+1. Build the plugin:
 
    ```bash
    npm install
    npm run build
    ```
 
-   产物为根目录的 `main.js`（`manifest.json` 与 `styles.css` 已存在）。
+   The output is `main.js` in the project root (`manifest.json` and `styles.css` already exist).
 
-2. 在 Obsidian 库目录中创建插件目录：
+2. Create the plugin folder inside your vault:
 
    ```
-   <你的库>/.obsidian/plugins/graph-node-weight/
+   <your vault>/.obsidian/plugins/graph-node-weight/
    ```
 
-3. 将 `main.js`、`manifest.json`、`styles.css` 复制到该目录。
+3. Copy `main.js`, `manifest.json`, and `styles.css` into that folder.
 
-4. 重启 Obsidian，在 **设置 → 第三方插件** 中关闭安全模式并启用 **Graph Node Weight**。
+4. Restart Obsidian, turn off Restricted mode under **Settings → Community plugins**, and enable **Graph Node Weight**.
 
-   > 也可以直接把整个项目目录放进 `.obsidian/plugins/` 并改名为 `graph-node-weight`，但请确保已执行 `npm run build` 生成 `main.js`。
+   > You can also put the whole project folder into `.obsidian/plugins/` and rename it to `graph-node-weight`, but make sure you have run `npm run build` to generate `main.js`.
 
-### 从 GitHub Release 安装（免构建）
+### Install from GitHub Release (no build required)
 
-仓库地址：<https://github.com/Su7964/graph-node-weight>
+Repository: <https://github.com/Su7964/graph-node-weight>
 
-1. 打开 [Releases](https://github.com/Su7964/graph-node-weight/releases/latest)，下载 `main.js`、`manifest.json`、`styles.css`。
-2. 在库目录创建 `<你的库>/.obsidian/plugins/graph-node-weight/`，把三个文件放进去。
-3. 重启 Obsidian，在 **设置 → 第三方插件** 中关闭安全模式并启用 **Graph Node Weight**。
+1. Open [Releases](https://github.com/Su7964/graph-node-weight/releases/latest) and download `main.js`, `manifest.json`, and `styles.css`.
+2. Create `<your vault>/.obsidian/plugins/graph-node-weight/` and put the three files in it.
+3. Restart Obsidian, turn off Restricted mode under **Settings → Community plugins**, and enable **Graph Node Weight**.
 
-### 用 BRAT 安装（自动跟随 Release 更新）
+### Install with BRAT (automatic updates following Releases)
 
-1. 安装社区插件 **BRAT**（Beta Reviewers Auto-update Tester）。
-2. 在 BRAT 设置中点击 **Add Beta plugin**，输入 `Su7964/graph-node-weight`。
-3. 添加后回到第三方插件列表启用 **Graph Node Weight**。
-
+1. Install the community plugin **BRAT** (Beta Reviewers Auto-update Tester).
+2. In BRAT settings click **Add Beta plugin** and enter `Su7964/graph-node-weight`.
+3. Go back to the community plugins list and enable **Graph Node Weight**.
 
 ---
 
-## 设置说明
+## Settings
 
-路径：**设置 → 第三方插件 → Graph Node Weight**
+Path: **Settings → Community plugins → Graph Node Weight**
 
-| 设置项 | 默认值 | 范围 | 说明 |
+| Setting | Default | Range | Description |
 | --- | --- | --- | --- |
-| 启用节点颜色调整 | 开 | 开关 | 总开关；关闭后所有节点恢复原生颜色 |
-| 启用自动权重 | 开 | 开关 | 是否按反向链接数提升颜色档位 |
-| 自动权重强度 | 0.60 | 0–1 | 自动分上限；16 条引用及以上时自动分等于该值。默认 0.60 只能到粉色档，调到 ≥ 0.80 后 16 条以上可到红色档；设为 0 等同于关闭自动权重 |
-| 启用手动权重 | 开 | 开关 | 是否读取并应用 1–5 级标记 |
-| 同一笔记出现多个标记时 | 取最高等级 | 4 种策略 | 多标记冲突处理 |
-| 语法预设 | Obsidian 注释 `%%weight:5%%` | 3 种 | 注释型 / 双方括号 / 自定义 |
-| 标记前缀 / 后缀 | `%%weight:` / `%%` | 任意字符串 | 数字等级插入在前缀和后缀之间 |
-| 自定义正则 | 空 | 正则 | 非空时优先使用；需含捕获组，返回值按 1–5 解析 |
-| 输入自动补全 | 开 | 开关 | 输入前缀时弹出 1–5 级候选 |
+| Enable node color adjustment | On | Toggle | Master switch; turning it off restores the native color of all nodes |
+| Enable automatic weight | On | Toggle | Whether inbound backlink counts raise the color tier |
+| Automatic weight strength | 0.60 | 0–1 | Maximum auto score; with 16+ backlinks the auto score equals this value. At the default 0.60 backlinks alone reach the pink tier; at ≥ 0.80, 16+ backlinks can reach the red tier; 0 is equivalent to disabling automatic weight |
+| Enable manual weight | On | Toggle | Whether 1–5 level markers are read and applied |
+| When a note has multiple markers | Highest level | 4 strategies | Conflict handling for multiple markers |
+| Syntax preset | Obsidian comment `%%weight:5%%` | 3 presets | Comment / double brackets / custom |
+| Marker prefix / suffix | `%%weight:` / `%%` | Any string | The numeric level is inserted between prefix and suffix |
+| Custom regex | Empty | Regex | Used first when non-empty; needs a capture group whose value is parsed as 1–5 |
+| Input autocomplete | On | Toggle | Show 1–5 level suggestions while typing the prefix |
 
-设置页顶部还有「兼容性状态」条：显示当前已接入的图谱渲染器数量、已着色节点数量与降级提示。所有设置修改后立即生效并刷新图谱（连续修改会合并写入 `data.json`）。
+The top of the settings tab also has a **compatibility status** bar showing the number of attached graph renderers, colored nodes, and any degradation notice. Settings use Obsidian's declarative settings API (requires Obsidian 1.13.0+), so they are searchable in settings search. Every change takes effect immediately and redraws the graph (rapid changes are serialized into `data.json`).
 
-> 节点大小请在 **设置 → 外观/图谱** 或图谱自身的设置面板里调整；本插件不再接管节点大小，旧版本保存的 `baseSize`、`minSize`、`maxSize`、`manualMultipliers` 字段会被自动忽略。
+> Adjust node size in **Settings → Appearance / Graph** or the graph view's own settings panel. This plugin no longer takes over node sizes; `baseSize`, `minSize`, `maxSize`, and `manualMultipliers` saved by older versions are ignored automatically.
 
 ---
 
-## 命令
+## Commands
 
-| 命令 | 说明 |
+| Command | Description |
 | --- | --- |
-| `Graph Node Weight: 插入手动权重标记（1–5）` | 在编辑模式（源码/实时预览）下弹出等级选择并插入标记（候选项会显示对应颜色） |
-| `Graph Node Weight: 刷新图谱节点颜色` | 清空手动权重缓存、重新统计反向链接并重绘 |
-| `Graph Node Weight: 切换自动权重（反向链接）` | 开关自动权重 |
-| `Graph Node Weight: 切换手动权重（1–5 级标记）` | 开关手动权重 |
+| `Graph Node Weight: 插入手动权重标记（1–5）` (Insert manual weight marker) | In editing mode (source or Live Preview), opens a level picker and inserts the marker (each choice shows its color) |
+| `Graph Node Weight: 刷新图谱节点颜色` (Refresh graph node colors) | Clears the manual weight cache, recounts backlinks, and redraws |
+| `Graph Node Weight: 切换自动权重（反向链接）` (Toggle automatic weight) | Toggles automatic weight |
+| `Graph Node Weight: 切换手动权重（1–5 级标记）` (Toggle manual weight) | Toggles manual weight |
 
 ---
 
-## 实现原理与兼容性
+## How it works and compatibility
 
-- **不要试图通过 CSS 改节点颜色**：Obsidian 的图谱是 WebGL/PIXI 渲染，节点颜色由每个节点的 `getFillColor()` 决定（返回 `{ rgb, a }`，`render()` 将其写入 `circle.tint`）。
-- 插件通过检查自然获取打开图谱视图的 `view.renderer`（`graph` 与 `localgraph`），包裹每个节点的 `getFillColor()`：先调用原生方法取得基础颜色和透明度，再把 `rgb` 替换为权重档位色（保留原生 `a`）。同时包裹 `renderer.setData` / `renderer.initGraphics`，在图谱数据重建后立即补上新增节点的 patch。
-- **原生颜色优先的场景**：悬停高亮节点、局部图谱中心节点（`type === "focused"`）、标签（`tag`）、未解析链接（`unresolved`）、附件（`attachment`）直接返回原生颜色。普通笔记节点在插件启用时以权重颜色覆盖图谱分组颜色。
-- **降级而非崩溃**：任何一步失败（渲染器结构变化、`getFillColor` 不可写、节点被重建）都会被捕获并回退为原生颜色，同时在控制台和设置页给出说明；`onunload` 时逐个恢复原生 `getFillColor`。
-- 权重来源：自动权重取自 `app.metadataCache.resolvedLinks`（Obsidian 官方已排除代码块/frontmatter 等区域，且按出现次数累计）；手动权重按需异步读取笔记并解析，读取使用 `vault.cachedRead`，最多 16 个并发；未读取完成时先按自动权重着色，读取完成后自动重绘。
-- 事件驱动：`metadataCache.resolved`（防抖重算）、`vault.modify/delete/rename`（清理或迁移缓存）、`layout-change/active-leaf-change` 与 1 秒安全扫描（接入新打开或重建的图谱）。
-- 完全使用 TypeScript 编写，无任何第三方运行时依赖。
+- **Do not try to change node colors with CSS**: Obsidian's graph is rendered with WebGL/PIXI. Each node's color comes from its `getFillColor()` method (returning `{ rgb, a }`), which `render()` writes into `circle.tint`.
+- The plugin inspects open graph views (`graph` and `localgraph`) to get their `view.renderer`, and wraps each node's `getFillColor()`: it calls the native method for the base color and alpha, then replaces `rgb` with the weight tier color (keeping the native `a`). It also wraps `renderer.setData` / `renderer.initGraphics` so newly added nodes are patched immediately after the graph data is rebuilt.
+- **Native colors win** for: hover highlights, the local-graph center node (`type === "focused"`), tags (`tag`), unresolved links (`unresolved`), and attachments (`attachment`), which return their native colors. Regular note nodes override graph group colors while the plugin is enabled.
+- **Degrade instead of crashing**: any failure (renderer structure changes, non-writable `getFillColor`, rebuilt nodes) is caught and falls back to native colors, with a console message and a notice in the settings tab; `onunload` restores each node's native `getFillColor`.
+- Weight sources: automatic weight comes from `app.metadataCache.resolvedLinks` (Obsidian already excludes code blocks/frontmatter and counts repeat appearances); manual weight reads notes asynchronously on demand with `vault.cachedRead`, up to 16 concurrent reads. Until a note is read it is colored by automatic weight, then the graph is redrawn.
+- Event-driven: `metadataCache.resolved` (debounced recompute), `vault.modify/delete/rename` (clear or migrate cache), `layout-change`/`active-leaf-change`, plus a 1-second safety sweep to attach to newly opened or rebuilt graphs.
+- Written entirely in TypeScript with no third-party runtime dependencies.
+- Minimum app version: 1.13.0 (declarative settings). Desktop and mobile (`isDesktopOnly: false`). The renderer hook was verified on Obsidian 1.16.2; if another version differs, it degrades safely to native colors.
 
 ---
 
-## 开发
+## Development
 
 ```bash
-npm install        # 安装依赖
-npm run dev        # 监听并生成带 sourcemap 的 main.js
-npm run build      # 生成压缩后的 main.js
-npm run typecheck  # TypeScript 类型检查
-npm test           # Vitest 单元测试
-npm run verify     # 校验构建产物与 manifest 一致性
-npm run check      # 一条命令跑完 typecheck + test + build + verify
+npm install        # install dependencies
+npm run dev        # watch and generate main.js with sourcemaps
+npm run build      # generate minified main.js
+npm run typecheck  # TypeScript type check
+npm test           # Vitest unit tests
+npm run verify     # validate build output against manifest
+npm run check      # typecheck + test + build + verify in one command
 ```
 
-### 项目结构
+### Project structure
 
 ```
-main.ts                 插件入口：生命周期、事件、命令
-src/settings.ts         设置模型、默认值、校验与语法编译
-src/colors.ts           五色色板、反向链接统计与颜色档位公式
-src/markdown.ts         忽略区域掩码与手动权重解析
-src/manual-cache.ts     手动权重懒读取缓存（并发限制/去重/重建）
-src/weights.ts          权重服务：汇总链接、缓存、重命名/删除处理
-src/graph-patch.ts      图谱节点 getFillColor patch 与安全降级
-src/editor-suggest.ts   输入自动补全与等级选择弹窗
-src/settings-tab.ts     设置面板与色板说明
-tests/                  Vitest 单元测试
+main.ts                  plugin entry: lifecycle, events, commands
+src/settings.ts          settings model, defaults, validation, syntax compilation
+src/colors.ts            five-color palette, backlink totals, color tier formula
+src/markdown.ts          ignored-region masking and manual weight parsing
+src/manual-cache.ts      lazy manual weight cache (concurrency limit/dedupe/rebuild)
+src/weights.ts           weight service: link totals, cache, rename/delete handling
+src/graph-patch.ts       graph node getFillColor patch and safe degradation
+src/editor-suggest.ts    input autocomplete and level picker modal
+src/settings-tab.ts      settings tab and color palette description
+tests/                   Vitest unit tests
 ```
-
 
 ---
 
-## 冲突与注意事项
+## Conflicts and caveats
 
-1. **浅色主题下的白色节点**：白色档（`#FFFFFF`）在深色图谱背景上清晰可见；浅色主题图谱背景接近白色，白色节点对比度很低，建议切到深色主题查看。如需浅色主题，可修改 `src/colors.ts` 中 `WEIGHT_PALETTE[0]` 的色值（例如改为中灰 `#8A8A8A`）后重新构建。
-2. **与分组颜色冲突**：插件启用时，普通笔记节点的权重颜色会覆盖 Obsidian 图谱的「分组」颜色；标签、未解析链接与附件不受影响。
-3. **与注释/占位符冲突**：`%%...%%` 本身是 Obsidian 注释。若你使用其他插件也会解析 `%%` 注释内容，请改用自定义前缀（例如 `{{w:` / `}}`）或双方括号型。
-4. **双方括号型会生成内部链接**：`[[weight:5]]` 会被计入图谱与反向链接，建议只在明确接受该副作用时使用。
-5. **与代码/URL 冲突**：不会误识别，无需转义。
-6. **语法配置错误的降级顺序**：自定义正则（无效/无捕获组）→ 前缀/后缀自动生成规则 → 默认 `%%weight:N%%`。降级后设置页会显示原因。
-7. **手动权重与自动权重叠加**：两者分数相加后封顶 1（红色）；`自动权重强度` 决定仅靠反向链接最多能到哪一档。
+1. **White nodes in light themes**: The white tier (`#FFFFFF`) is clearly visible on the dark graph background; in light themes the graph background is nearly white, so white nodes have very low contrast — switch to a dark theme to view them. If you need a light theme, edit `WEIGHT_PALETTE[0]` in `src/colors.ts` (for example to mid-gray `#8A8A8A`) and rebuild.
+2. **Conflict with group colors**: while the plugin is enabled, weight colors of regular note nodes override Obsidian graph **groups**; tags, unresolved links, and attachments are unaffected.
+3. **Conflict with comments/placeholders**: `%%...%%` is an Obsidian comment. If another plugin also parses `%%` comments, switch to a custom prefix (for example `{{w:` / `}}`) or the double-bracket syntax.
+4. **Double-bracket syntax creates an internal link**: `[[weight:5]]` is counted in the graph and backlinks; use it only when you explicitly accept that side effect.
+5. **Conflict with code/URLs**: markers there are never recognized; no escaping needed.
+6. **Syntax configuration fallback order**: custom regex (invalid/no capture group) → rule generated from prefix/suffix → default `%%weight:N%%`. The settings tab shows the reason after falling back.
+7. **Manual and automatic weights stack**: scores are added and capped at 1 (red); `automatic weight strength` decides the highest tier backlinks alone can reach.
 
 ---
 
-## 常见问题
+## FAQ
 
-**节点颜色没有变化？**
-确认总开关已开启（设置页顶部的「兼容性状态」应显示已接管的图谱视图与节点数）；图谱视图在关闭插件前就打开了时，切回图谱或用命令「刷新图谱节点颜色」。大量笔记首次打开图谱时，手动权重会在后台懒读取，稍等片刻后自动重绘。若状态条提示没有可写的 `getFillColor`，说明当前 Obsidian 版本的图谱内部结构不同，请把状态条内容与版本号反馈给我。
+**Node colors did not change?**
+Make sure the master switch is on (the **compatibility status** at the top of the settings tab should show the attached graph views and node count). If the graph view was already open before enabling the plugin, switch back to the graph or run the command `刷新图谱节点颜色`. On a large vault, manual weights are read lazily in the background at first and the graph is redrawn after a moment. If the status bar says `getFillColor` is not writable, the internal graph structure differs in your Obsidian version; please share the status text and your version number with the author.
 
-**为什么节点大小没变？**
-本插件只负责颜色，不再修改节点大小；节点大小仍由 Obsidian 图谱设置里的滑块控制。
+**Why did node sizes not change?**
+This plugin only handles colors and no longer changes node sizes; node sizes are still controlled by the sliders in Obsidian's graph settings.
 
-**反向链接数和图谱里看到的不一样？**
-自动权重使用 `metadataCache.resolvedLinks`，只统计指向库内已有笔记的链接；指向未创建笔记的链接（图谱里的小圆点）不计入。
+**Why does the backlink count differ from what I see in the graph?**
+Automatic weight uses `metadataCache.resolvedLinks`, which only counts links pointing to existing notes in the vault; links to notes not yet created (small dots in the graph) are not counted.
 
-**孤立节点会怎样？**
-反向链接数为 0，自动分为 0 → 白色；有手动标记时按手动分着色。
+**What happens to orphan nodes?**
+They have 0 inbound links, so the automatic score is 0 → white; if a manual marker is present, they are colored by the manual score.
 
-**重命名/删除笔记会怎样？**
-删除时移除该路径缓存并重算；重命名时迁移手动缓存（含文件夹前缀批量迁移），链接统计由 Obsidian 重新解析后刷新。
+**What happens when a note is renamed or deleted?**
+On delete, the cache for that path is removed and weights are recomputed; on rename, the manual cache is migrated (including bulk migration for folder prefixes), and link totals refresh after Obsidian re-resolves links.
 
 ---
 

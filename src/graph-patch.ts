@@ -143,15 +143,14 @@ export class GraphPatchManager {
 
     for (const renderer of renderers) {
       if (!isObject(renderer)) continue;
-      const typed = renderer as GraphRendererLike;
-      if (live.has(typed)) continue;
-      live.add(typed);
+      if (live.has(renderer)) continue;
+      live.add(renderer);
 
       try {
-        let state = this.states.get(typed);
-        if (!state) state = this.attach(typed);
-        const added = this.patchNodes(typed, state);
-        if (added > 0) this.safeChanged(typed);
+        let state = this.states.get(renderer);
+        if (!state) state = this.attach(renderer);
+        const added = this.patchNodes(renderer, state);
+        if (added > 0) this.safeChanged(renderer);
       } catch (error) {
         this.reportProblem("sync-renderer", "同步图谱渲染器时出错，该图谱保持原生节点颜色。", error);
       }
@@ -212,20 +211,22 @@ export class GraphPatchManager {
 
       const orig = candidate as (...args: unknown[]) => unknown;
       const hadOwn = Object.prototype.hasOwnProperty.call(renderer, key);
-      const manager = this;
-      const wrapper = function (this: unknown, ...args: unknown[]): unknown {
-        const receiver = (isObject(this) ? this : renderer) as unknown as GraphRendererLike;
-        const result = orig.apply(receiver, args);
+      const invoke = (receiver: unknown, args: unknown[]): unknown => {
+        const target = (isObject(receiver) ? receiver : renderer) as unknown as GraphRendererLike;
+        const result = orig.apply(target, args);
 
-        if (state.active && manager.states.get(renderer) === state) {
+        if (state.active && this.states.get(renderer) === state) {
           try {
-            const added = manager.patchNodes(renderer, state);
-            if (added > 0) manager.safeChanged(renderer);
+            const added = this.patchNodes(renderer, state);
+            if (added > 0) this.safeChanged(renderer);
           } catch (error) {
-            manager.reportProblem("refresh-after-data", "图谱数据更新后应用节点颜色时出错，已回退到原生颜色。", error);
+            this.reportProblem("refresh-after-data", "图谱数据更新后应用节点颜色时出错，已回退到原生颜色。", error);
           }
         }
         return result;
+      };
+      const wrapper = function (this: unknown, ...args: unknown[]): unknown {
+        return invoke(this, args);
       };
 
       try {
@@ -286,7 +287,7 @@ export class GraphPatchManager {
         skipped += 1;
         continue;
       }
-      const node = candidate as GraphNodeLike;
+      const node = candidate;
       const existing = this.nodePatches.get(node);
 
       if (existing && existing.state === state && !existing.restored) {
@@ -318,10 +319,7 @@ export class GraphPatchManager {
         hadOwn,
         restored: false,
       };
-      const manager = this;
-      const wrapper = function (this: GraphNodeLike, ...args: unknown[]): unknown {
-        return manager.invokeNode(node, patch, args);
-      };
+      const wrapper = (...args: unknown[]): unknown => this.invokeNode(node, patch, args);
       patch.wrapper = wrapper;
 
       try {
